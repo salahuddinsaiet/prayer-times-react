@@ -21,6 +21,15 @@ export {
   getDisabledPrayers,
   setDisabledPrayers,
 } from './notificationStore';
+export {
+  subscribePrayerSettings,
+  getAllPrayerSettings,
+  getPrayerSettings,
+  setPrayerSettings,
+  setEveryPrayerReminder,
+  resetPrayerSettings,
+  getFixedTimes,
+} from './prayerSettingsStore';
 export { getDeviceId } from './deviceStore';
 export { hasSeenQiblaTips, setQiblaTipsSeen } from './qiblaStore';
 export { getHijriAdjustment, setHijriAdjustment } from './hijriStore';
