@@ -1,0 +1,62 @@
+name: Internal Build
+
+# Builds the `internal` variant ("Reminder (Tester)") on the runner and rolls it out on the Play
+# internal testing track. Runs on every push to develop that changes the app (pushes touching only
+# the paths below are skipped); start it by hand to test any branch. .github/** is not ignored, so
+# a workflow change can be tested by pushing to develop.
+on:
+  push:
+    branches:
+      - develop
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.claude/**'
+      - 'supabase/**'
+      - '**/__tests__/**'
+      - '.changeset/**'
+      - 'fastlane/**'
+  workflow_dispatch:
+
+# The internal track holds one build, so only the newest run matters: it cancels older ones.
+concurrency:
+  group: internal-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  internal_build:
+    runs-on: ubuntu-latest
+    # id-token: signs in to Google Play with Workload Identity Federation.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: ./.github/actions/setup-node
+
+      - name: Build internal app bundle
+        id: build
+        uses: ./.github/actions/build-android-local
+        with:
+          app-variant: internal
+          supabase-url: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          supabase-anon-key: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Upload to the internal testing track
+        uses: ./.github/actions/upload-play
+        with:
+          path: ${{ steps.build.outputs.path }}
+          track: internal
+          release-status: completed
+          workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}

@@ -1,0 +1,104 @@
+name: Production
+
+# On every push to main, checks whether a production build is on Google Play for the native
+# fingerprint (production-build-status.sh). If one is, the JS ships as an OTA update. If not, the
+# production variant is built on the runner and uploaded to the Play alpha track as a draft, and once
+# uploaded the build is recorded as a GitHub deployment (play-production) for later checks.
+on:
+  push:
+    branches:
+      - main
+
+# A newer push cancels the running one. A cancelled build is never recorded, so the newer push
+# rebuilds with its JS included instead of publishing an OTA for a build that never reached Play.
+concurrency:
+  group: production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  build_status:
+    name: Check for a production build
+    runs-on: ubuntu-latest
+    outputs:
+      runtime_version: ${{ steps.build_status.outputs.runtime_version }}
+      has_build: ${{ steps.build_status.outputs.has_build }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: ./.github/actions/setup-node
+
+      - name: Check for a production build with this native fingerprint
+        id: build_status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/production-build-status.sh
+
+  ota_update:
+    name: Publish OTA update
+    needs: build_status
+    if: needs.build_status.outputs.has_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up EAS
+        uses: ./.github/actions/setup-eas
+        with:
+          expo-token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish OTA update
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        # One platform per run: --platform all also exports web, which fails static rendering.
+        run: eas update --branch production --environment production --platform android --non-interactive --message "$MESSAGE"
+
+  android_build:
+    name: Build and upload to Google Play
+    needs: build_status
+    if: needs.build_status.outputs.has_build != 'true'
+    runs-on: ubuntu-latest
+    # id-token: signs in to Google Play with Workload Identity Federation.
+    permissions:
+      contents: read
+      deployments: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: ./.github/actions/setup-node
+
+      - name: Build production app bundle
+        id: build
+        uses: ./.github/actions/build-android-local
+        with:
+          app-variant: production
+          supabase-url: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          supabase-anon-key: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Upload to the alpha track as a draft
+        uses: ./.github/actions/upload-play
+        with:
+          path: ${{ steps.build.outputs.path }}
+          track: alpha
+          release-status: draft
+          workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+
+      # Last, so a build is recorded only once it is on Google Play.
+      - name: Record the build
+        run: bash scripts/ci/record-production-build.sh "${{ needs.build_status.outputs.runtime_version }}"

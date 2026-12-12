@@ -1,0 +1,60 @@
+name: CI Test
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Tests run before work reaches develop; PRs into main carry code that already passed them.
+    if: github.base_ref == 'develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+  changeset:
+    # Every PR needs a changeset (empty for chores), except:
+    # - main → develop: the back-merge after a release (version bump, changelog, deleted changesets)
+    # - develop → main: its changesets were checked on the way into develop
+    # - changeset-release/main: the Release PR, which consumes the changesets
+    if: >-
+      github.head_ref != 'main' &&
+      github.head_ref != 'develop' &&
+      github.head_ref != 'changeset-release/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # changeset status diffs against the base branch, so it needs full history
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for a changeset
+        run: npx changeset status --since=origin/${{ github.base_ref }}

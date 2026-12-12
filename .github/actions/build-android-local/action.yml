@@ -1,0 +1,92 @@
+name: Build Android locally
+description: >
+  Builds a signed Android app bundle on the runner with expo prebuild + Gradle (no EAS). The
+  version code is the minutes since 2026-01-01 UTC, so it always increases across workflows. Run
+  setup-node first. The repo is public: never add debug logging or an artifact upload of the
+  android/ folder or the .aab, so the keystore never leaves the runner.
+
+inputs:
+  app-variant:
+    description: APP_VARIANT to build (production or internal)
+    required: true
+  supabase-url:
+    description: EXPO_PUBLIC_SUPABASE_URL, bundled into the app
+    required: true
+  supabase-anon-key:
+    description: EXPO_PUBLIC_SUPABASE_ANON_KEY secret, bundled into the app
+    required: true
+  keystore-base64:
+    description: ANDROID_KEYSTORE_BASE64 secret, the upload keystore (.jks) encoded as base64
+    required: true
+  keystore-password:
+    description: ANDROID_KEYSTORE_PASSWORD secret
+    required: true
+  key-alias:
+    description: ANDROID_KEY_ALIAS secret
+    required: true
+  key-password:
+    description: ANDROID_KEY_PASSWORD secret
+    required: true
+
+outputs:
+  path:
+    description: Path of the built .aab
+    value: ${{ steps.build.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 17
+
+    # Caches Gradle's downloads between runs, so builds don't refetch everything from Maven
+    # Central (which rate-limits shared runner IPs with 429s). The configuration cache, where the
+    # -P signing properties could end up, is never saved without an encryption key.
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v5
+      with:
+        # Write the cache from develop too, not only the default branch.
+        cache-read-only: false
+
+    - name: Build
+      id: build
+      shell: bash
+      env:
+        VARIANT: ${{ inputs.app-variant }}
+        EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.supabase-url }}
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ inputs.supabase-anon-key }}
+        KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        KEY_ALIAS: ${{ inputs.key-alias }}
+        KEY_PASSWORD: ${{ inputs.key-password }}
+      run: |
+        # Production builds leave APP_VARIANT unset, as app.config.ts expects.
+        if [ "$VARIANT" != production ]; then export APP_VARIANT="$VARIANT"; fi
+
+        # Minutes since 2026-01-01T00:00:00Z (epoch 1767225600). Read by app.config.ts.
+        export ANDROID_VERSION_CODE=$(( ($(date +%s) - 1767225600) / 60 ))
+        echo "Version code: $ANDROID_VERSION_CODE"
+
+        KEYSTORE="$RUNNER_TEMP/upload.jks"
+        trap 'rm -f "$KEYSTORE"' EXIT
+        echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+        npx expo prebuild --platform android --clean --no-install
+        (
+          cd android
+          # Prebuild's default (-Xmx2048m, 512m Metaspace) runs out of Metaspace in release lint
+          # (lintVitalAnalyzeRelease), which runs inside the Gradle daemon. The runner has 16 GB.
+          ./gradlew bundleRelease \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            -Pandroid.injected.signing.store.file="$KEYSTORE" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+        )
+
+        OUTPUT="$RUNNER_TEMP/$VARIANT.aab"
+        cp android/app/build/outputs/bundle/release/app-release.aab "$OUTPUT"
+        echo "path=$OUTPUT" >> "$GITHUB_OUTPUT"
