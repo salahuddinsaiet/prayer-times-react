@@ -42,6 +42,15 @@ runs:
         distribution: temurin
         java-version: 17
 
+    # Caches Gradle's downloads between runs, so builds don't refetch everything from Maven
+    # Central (which rate-limits shared runner IPs with 429s). The configuration cache, where the
+    # -P signing properties could end up, is never saved without an encryption key.
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v5
+      with:
+        # Write the cache from develop too, not only the default branch.
+        cache-read-only: false
+
     - name: Build
       id: build
       shell: bash
