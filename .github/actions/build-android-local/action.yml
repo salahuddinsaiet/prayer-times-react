@@ -68,7 +68,10 @@ runs:
         npx expo prebuild --platform android --clean --no-install
         (
           cd android
+          # Prebuild's default (-Xmx2048m, 512m Metaspace) runs out of Metaspace in release lint
+          # (lintVitalAnalyzeRelease), which runs inside the Gradle daemon. The runner has 16 GB.
           ./gradlew bundleRelease \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
             -Pandroid.injected.signing.store.file="$KEYSTORE" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
