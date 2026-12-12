@@ -1,23 +1,47 @@
 name: Upload to Google Play
 description: >
-  Uploads an Android app bundle to Google Play with `eas submit`, using the track and release
-  status of the given submit profile in eas.json and the service account key stored on EAS. Waits
-  for the submission, so a failed upload fails the job. Run setup-eas first.
+  Uploads an Android app bundle straight to Google Play with fastlane supply (nothing goes through
+  Expo's servers). Leaves the store listing, images and release notes alone: the listing is synced
+  from fastlane/metadata by play-listing.yml. Fails the job if the upload fails.
 
 inputs:
-  profile:
-    description: EAS submit profile (e.g. internal, production)
-    required: true
   path:
     description: Path of the .aab to upload
+    required: true
+  track:
+    description: Play track (internal, alpha, beta, production)
+    required: true
+  release-status:
+    description: Release status (completed, draft, inProgress, halted)
+    required: true
+  json-key:
+    description: >
+      PLAY_SERVICE_ACCOUNT_JSON secret, the Google Play service account key (composite actions
+      can't read secrets themselves)
     required: true
 
 runs:
   using: composite
   steps:
-    - name: Submit to Google Play
+    - name: Set up fastlane
+      uses: ./.github/actions/setup-fastlane
+
+    - name: Upload to Google Play
       shell: bash
       env:
-        PROFILE: ${{ inputs.profile }}
         AAB_PATH: ${{ inputs.path }}
-      run: eas submit --platform android --profile "$PROFILE" --path "$AAB_PATH" --non-interactive
+        TRACK: ${{ inputs.track }}
+        RELEASE_STATUS: ${{ inputs.release-status }}
+        PLAY_JSON_KEY: ${{ inputs.json-key }}
+      run: |
+        fastlane supply \
+          --package_name com.salasaiet.reminder \
+          --json_key_data "$PLAY_JSON_KEY" \
+          --aab "$AAB_PATH" \
+          --track "$TRACK" \
+          --release_status "$RELEASE_STATUS" \
+          --skip_upload_metadata \
+          --skip_upload_changelogs \
+          --skip_upload_images \
+          --skip_upload_screenshots \
+          --skip_upload_apk

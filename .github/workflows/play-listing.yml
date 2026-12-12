@@ -1,0 +1,44 @@
+name: Play Store Listing
+
+# Syncs the Google Play store listing (text, icon, feature graphic, screenshots) from
+# fastlane/metadata/android/ when it changes on main. Play has one listing per package, shared by
+# the internal testing and production tracks, so it is only published from main. Release notes and
+# app bundles are left alone. Google reviews listing changes before they show.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'fastlane/metadata/**'
+  workflow_dispatch:
+
+concurrency:
+  group: play-listing
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync_listing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up fastlane
+        uses: ./.github/actions/setup-fastlane
+
+      # --sync_image_upload only uploads images whose contents changed, instead of replacing all.
+      - name: Sync the store listing
+        env:
+          PLAY_JSON_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          fastlane supply \
+            --package_name com.salasaiet.reminder \
+            --json_key_data "$PLAY_JSON_KEY" \
+            --metadata_path fastlane/metadata/android \
+            --sync_image_upload \
+            --skip_upload_changelogs \
+            --skip_upload_aab \
+            --skip_upload_apk

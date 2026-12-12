@@ -15,6 +15,7 @@ on:
       - 'supabase/**'
       - '**/__tests__/**'
       - '.changeset/**'
+      - 'fastlane/**'
   workflow_dispatch:
 
 # The internal track holds one build, so only the newest run matters: it cancels older ones.
@@ -46,5 +47,7 @@ jobs:
       - name: Upload to the internal testing track
         uses: ./.github/actions/upload-play
         with:
-          profile: internal
           path: ${{ steps.build.outputs.path }}
+          track: internal
+          release-status: completed
+          json-key: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

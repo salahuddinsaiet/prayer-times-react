@@ -1,0 +1,14 @@
+name: Set up fastlane
+description: Sets up Ruby and installs fastlane, used to talk to the Google Play Developer API.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.3'
+
+    - name: Install fastlane
+      shell: bash
+      run: gem install fastlane --no-document --version '~> 2.228'

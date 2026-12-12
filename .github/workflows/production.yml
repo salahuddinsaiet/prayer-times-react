@@ -1,0 +1,96 @@
+name: Production
+
+# On every push to main, checks whether a production build exists for the native fingerprint
+# (production-build-status.sh). If one does (in progress or finished), the JS ships as an OTA
+# update. If not, the production profile is built on the runner and uploaded to the Play alpha track
+# as a draft, and the build is recorded as a GitHub deployment (play-production) for later checks.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  build_status:
+    name: Check for a production build
+    runs-on: ubuntu-latest
+    outputs:
+      runtime_version: ${{ steps.build_status.outputs.runtime_version }}
+      has_active_build: ${{ steps.build_status.outputs.has_active_build }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up EAS
+        uses: ./.github/actions/setup-eas
+        with:
+          expo-token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Check for a production build with this native fingerprint
+        id: build_status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/production-build-status.sh
+
+  ota_update:
+    name: Publish OTA update
+    needs: build_status
+    if: needs.build_status.outputs.has_active_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up EAS
+        uses: ./.github/actions/setup-eas
+        with:
+          expo-token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish OTA update
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        # One platform per run: --platform all also exports web, which fails static rendering.
+        run: eas update --branch production --environment production --platform android --non-interactive --message "$MESSAGE"
+
+  android_build:
+    name: Build and upload to Google Play
+    needs: build_status
+    if: needs.build_status.outputs.has_active_build != 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up EAS
+        uses: ./.github/actions/setup-eas
+        with:
+          expo-token: ${{ secrets.EXPO_TOKEN }}
+
+      # Recorded before building, so pushes made during the build ship as OTA updates.
+      - name: Record the build
+        id: record
+        run: bash scripts/ci/record-production-build.sh start "${{ needs.build_status.outputs.runtime_version }}"
+
+      - name: Build production app bundle
+        id: build
+        uses: ./.github/actions/build-android-local
+        with:
+          profile: production
+
+      - name: Upload to the alpha track as a draft
+        uses: ./.github/actions/upload-play
+        with:
+          path: ${{ steps.build.outputs.path }}
+          track: alpha
+          release-status: draft
+          json-key: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+
+      # Also runs when the job fails or is cancelled, so a failed build stops counting.
+      - name: Record the outcome
+        if: always() && steps.record.outputs.deployment_id
+        run: bash scripts/ci/record-production-build.sh finish "${{ steps.record.outputs.deployment_id }}" "${{ job.status == 'success' && 'success' || 'failure' }}"
