@@ -1,13 +1,19 @@
 name: Production
 
-# On every push to main, checks whether a production build exists for the native fingerprint
-# (production-build-status.sh). If one does (in progress or finished), the JS ships as an OTA
-# update. If not, the production variant is built on the runner and uploaded to the Play alpha track
-# as a draft, and the build is recorded as a GitHub deployment (play-production) for later checks.
+# On every push to main, checks whether a production build is on Google Play for the native
+# fingerprint (production-build-status.sh). If one is, the JS ships as an OTA update. If not, the
+# production variant is built on the runner and uploaded to the Play alpha track as a draft, and once
+# uploaded the build is recorded as a GitHub deployment (play-production) for later checks.
 on:
   push:
     branches:
       - main
+
+# A newer push cancels the running one. A cancelled build is never recorded, so the newer push
+# rebuilds with its JS included instead of publishing an OTA for a build that never reached Play.
+concurrency:
+  group: production
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -19,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       runtime_version: ${{ steps.build_status.outputs.runtime_version }}
-      has_active_build: ${{ steps.build_status.outputs.has_active_build }}
+      has_build: ${{ steps.build_status.outputs.has_build }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,7 +42,7 @@ jobs:
   ota_update:
     name: Publish OTA update
     needs: build_status
-    if: needs.build_status.outputs.has_active_build == 'true'
+    if: needs.build_status.outputs.has_build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -56,7 +62,7 @@ jobs:
   android_build:
     name: Build and upload to Google Play
     needs: build_status
-    if: needs.build_status.outputs.has_active_build != 'true'
+    if: needs.build_status.outputs.has_build != 'true'
     runs-on: ubuntu-latest
     # id-token: signs in to Google Play with Workload Identity Federation.
     permissions:
@@ -71,11 +77,6 @@ jobs:
 
       - name: Set up Node
         uses: ./.github/actions/setup-node
-
-      # Recorded before building, so pushes made during the build ship as OTA updates.
-      - name: Record the build
-        id: record
-        run: bash scripts/ci/record-production-build.sh start "${{ needs.build_status.outputs.runtime_version }}"
 
       - name: Build production app bundle
         id: build
@@ -98,7 +99,6 @@ jobs:
           workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service-account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
 
-      # Also runs when the job fails or is cancelled, so a failed build stops counting.
-      - name: Record the outcome
-        if: always() && steps.record.outputs.deployment_id
-        run: bash scripts/ci/record-production-build.sh finish "${{ steps.record.outputs.deployment_id }}" "${{ job.status == 'success' && 'success' || 'failure' }}"
+      # Last, so a build is recorded only once it is on Google Play.
+      - name: Record the build
+        run: bash scripts/ci/record-production-build.sh "${{ needs.build_status.outputs.runtime_version }}"
