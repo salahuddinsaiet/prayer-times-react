@@ -1,8 +1,9 @@
 name: Upload to Google Play
 description: >
   Uploads an Android app bundle straight to Google Play with fastlane supply (nothing goes through
-  Expo's servers). Leaves the store listing, images and release notes alone: the listing is synced
-  from fastlane/metadata by play-listing.yml. Fails the job if the upload fails.
+  Expo's servers), signed in with Workload Identity Federation (the job needs
+  `permissions: id-token: write`). Leaves the store listing, images and release notes alone: the
+  listing is synced from fastlane/metadata by play-listing.yml. Fails the job if the upload fails.
 
 inputs:
   path:
@@ -14,10 +15,11 @@ inputs:
   release-status:
     description: Release status (completed, draft, inProgress, halted)
     required: true
-  json-key:
-    description: >
-      PLAY_SERVICE_ACCOUNT_JSON secret, the Google Play service account key (composite actions
-      can't read secrets themselves)
+  workload-identity-provider:
+    description: GCP_WORKLOAD_IDENTITY_PROVIDER repo variable (see setup-fastlane)
+    required: true
+  service-account:
+    description: GCP_PLAY_SERVICE_ACCOUNT repo variable (see setup-fastlane)
     required: true
 
 runs:
@@ -25,6 +27,9 @@ runs:
   steps:
     - name: Set up fastlane
       uses: ./.github/actions/setup-fastlane
+      with:
+        workload-identity-provider: ${{ inputs.workload-identity-provider }}
+        service-account: ${{ inputs.service-account }}
 
     - name: Upload to Google Play
       shell: bash
@@ -32,11 +37,9 @@ runs:
         AAB_PATH: ${{ inputs.path }}
         TRACK: ${{ inputs.track }}
         RELEASE_STATUS: ${{ inputs.release-status }}
-        PLAY_JSON_KEY: ${{ inputs.json-key }}
       run: |
         fastlane supply \
           --package_name com.salasaiet.reminder \
-          --json_key_data "$PLAY_JSON_KEY" \
           --aab "$AAB_PATH" \
           --track "$TRACK" \
           --release_status "$RELEASE_STATUS" \

@@ -29,6 +29,10 @@ permissions:
 jobs:
   internal_build:
     runs-on: ubuntu-latest
+    # id-token: signs in to Google Play with Workload Identity Federation.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -54,4 +58,5 @@ jobs:
           path: ${{ steps.build.outputs.path }}
           track: internal
           release-status: completed
-          json-key: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}

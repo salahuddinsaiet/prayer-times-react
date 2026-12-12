@@ -22,21 +22,25 @@ permissions:
 jobs:
   sync_listing:
     runs-on: ubuntu-latest
+    # id-token: signs in to Google Play with Workload Identity Federation.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up fastlane
         uses: ./.github/actions/setup-fastlane
+        with:
+          workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service-account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
 
       # --sync_image_upload only uploads images whose contents changed, instead of replacing all.
       - name: Sync the store listing
-        env:
-          PLAY_JSON_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           fastlane supply \
             --package_name com.salasaiet.reminder \
-            --json_key_data "$PLAY_JSON_KEY" \
             --metadata_path fastlane/metadata/android \
             --sync_image_upload \
             --skip_upload_changelogs \
