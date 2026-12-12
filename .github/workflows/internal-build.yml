@@ -1,6 +1,6 @@
 name: Internal Build
 
-# Builds the `internal` profile ("Reminder (Tester)") on the runner and rolls it out on the Play
+# Builds the `internal` variant ("Reminder (Tester)") on the runner and rolls it out on the Play
 # internal testing track. Runs on every push to develop that changes the app (pushes touching only
 # the paths below are skipped); start it by hand to test any branch. .github/** is not ignored, so
 # a workflow change can be tested by pushing to develop.
@@ -33,16 +33,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up EAS
-        uses: ./.github/actions/setup-eas
-        with:
-          expo-token: ${{ secrets.EXPO_TOKEN }}
+      - name: Set up Node
+        uses: ./.github/actions/setup-node
 
       - name: Build internal app bundle
         id: build
         uses: ./.github/actions/build-android-local
         with:
-          profile: internal
+          app-variant: internal
+          supabase-url: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          supabase-anon-key: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Upload to the internal testing track
         uses: ./.github/actions/upload-play

@@ -2,7 +2,7 @@ name: Production
 
 # On every push to main, checks whether a production build exists for the native fingerprint
 # (production-build-status.sh). If one does (in progress or finished), the JS ships as an OTA
-# update. If not, the production profile is built on the runner and uploaded to the Play alpha track
+# update. If not, the production variant is built on the runner and uploaded to the Play alpha track
 # as a draft, and the build is recorded as a GitHub deployment (play-production) for later checks.
 on:
   push:
@@ -24,10 +24,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up EAS
-        uses: ./.github/actions/setup-eas
-        with:
-          expo-token: ${{ secrets.EXPO_TOKEN }}
+      - name: Set up Node
+        uses: ./.github/actions/setup-node
 
       - name: Check for a production build with this native fingerprint
         id: build_status
@@ -66,10 +64,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up EAS
-        uses: ./.github/actions/setup-eas
-        with:
-          expo-token: ${{ secrets.EXPO_TOKEN }}
+      - name: Set up Node
+        uses: ./.github/actions/setup-node
 
       # Recorded before building, so pushes made during the build ship as OTA updates.
       - name: Record the build
@@ -80,7 +76,13 @@ jobs:
         id: build
         uses: ./.github/actions/build-android-local
         with:
-          profile: production
+          app-variant: production
+          supabase-url: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          supabase-anon-key: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Upload to the alpha track as a draft
         uses: ./.github/actions/upload-play

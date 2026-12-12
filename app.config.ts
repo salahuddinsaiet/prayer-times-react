@@ -106,6 +106,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: getBundleId(),
+    // Set by CI (build-android-local) to the minutes since 2026-01-01; local builds use the default 1.
+    ...(process.env.ANDROID_VERSION_CODE && {
+      versionCode: Number(process.env.ANDROID_VERSION_CODE),
+    }),
     // Permissions pulled in by the Expo template and dependencies that this app
     // never uses. Shipping unused sensitive permissions risks Play rejection.
     blockedPermissions: [
@@ -123,6 +127,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   runtimeVersion: { policy: 'fingerprint' },
   updates: {
     url: 'https://u.expo.dev/4f89f60c-f7fa-4e13-97c3-bb74260287e8',
+    // Production builds take updates from the production channel (eas update --branch production).
+    ...(!IS_DEV && !IS_INTERNAL && { requestHeaders: { 'expo-channel-name': 'production' } }),
     ...(IS_INTERNAL && { enabled: false }),
   },
 });

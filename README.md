@@ -105,7 +105,7 @@ See [CLAUDE.md](CLAUDE.md) for architecture notes and code conventions.
 
 ### Build and release
 
-Android builds run on the GitHub runner with `eas build --local` (EAS supplies signing and version codes) and are uploaded straight to Google Play with [fastlane](https://docs.fastlane.tools/actions/supply/), driven by workflows in `.github/workflows/`. On push to `main`, CI compares the native fingerprint against earlier production builds: JS-only changes ship as an OTA update via `eas update`, and native changes (dependencies, plugins, config assets) trigger a new build, uploaded to the Google Play alpha track as a draft.
+Android builds run on the GitHub runner (`expo prebuild` + Gradle) and are uploaded straight to Google Play with [fastlane](https://docs.fastlane.tools/actions/supply/), driven by workflows in `.github/workflows/`. On push to `main`, CI compares the native fingerprint against earlier production builds: JS-only changes ship as an OTA update via `eas update`, and native changes (dependencies, plugins, config assets) trigger a new build, uploaded to the Google Play alpha track as a draft.
 
 On every push to `develop`, an internal build ("Reminder (Tester)", same package, no OTA updates) is built and rolled out on the Google Play internal testing track.
 

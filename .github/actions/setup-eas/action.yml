@@ -1,5 +1,7 @@
 name: Set up EAS
-description: Checks the Expo token, sets up Node and EAS CLI, and installs dependencies. Run actions/checkout first.
+description: >
+  Checks the Expo token, sets up Node and EAS CLI, and installs dependencies. Only needed to
+  publish OTA updates (eas update); builds don't use EAS. Run actions/checkout first.
 
 inputs:
   expo-token:
@@ -19,18 +21,11 @@ runs:
           exit 1
         fi
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 22
-        cache: npm
+    - name: Set up Node
+      uses: ./.github/actions/setup-node
 
     - name: Setup EAS
       uses: expo/expo-github-action@v8
       with:
         eas-version: latest
         token: ${{ inputs.expo-token }}
-
-    - name: Install dependencies
-      shell: bash
-      run: npm ci

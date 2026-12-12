@@ -1,13 +1,31 @@
 name: Build Android locally
 description: >
-  Builds an Android app bundle on the runner with `eas build --local`. Signing credentials and the
-  version code come from EAS. Run setup-eas first. The repo is public: never add debug logging,
-  EAS_LOCAL_BUILD_SKIP_CLEANUP or an artifact upload of the build folder or the .aab, so the
-  keystore never leaves the runner.
+  Builds a signed Android app bundle on the runner with expo prebuild + Gradle (no EAS). The
+  version code is the minutes since 2026-01-01 UTC, so it always increases across workflows. Run
+  setup-node first. The repo is public: never add debug logging or an artifact upload of the
+  android/ folder or the .aab, so the keystore never leaves the runner.
 
 inputs:
-  profile:
-    description: EAS build profile (e.g. internal, production)
+  app-variant:
+    description: APP_VARIANT to build (production or internal)
+    required: true
+  supabase-url:
+    description: EXPO_PUBLIC_SUPABASE_URL, bundled into the app
+    required: true
+  supabase-anon-key:
+    description: EXPO_PUBLIC_SUPABASE_ANON_KEY secret, bundled into the app
+    required: true
+  keystore-base64:
+    description: ANDROID_KEYSTORE_BASE64 secret, the upload keystore (.jks) encoded as base64
+    required: true
+  keystore-password:
+    description: ANDROID_KEYSTORE_PASSWORD secret
+    required: true
+  key-alias:
+    description: ANDROID_KEY_ALIAS secret
+    required: true
+  key-password:
+    description: ANDROID_KEY_PASSWORD secret
     required: true
 
 outputs:
@@ -28,8 +46,35 @@ runs:
       id: build
       shell: bash
       env:
-        PROFILE: ${{ inputs.profile }}
+        VARIANT: ${{ inputs.app-variant }}
+        EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.supabase-url }}
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ inputs.supabase-anon-key }}
+        KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        KEY_ALIAS: ${{ inputs.key-alias }}
+        KEY_PASSWORD: ${{ inputs.key-password }}
       run: |
-        OUTPUT="$RUNNER_TEMP/$PROFILE.aab"
-        eas build --local --platform android --profile "$PROFILE" --non-interactive --output "$OUTPUT"
+        # Production builds leave APP_VARIANT unset, as app.config.ts expects.
+        if [ "$VARIANT" != production ]; then export APP_VARIANT="$VARIANT"; fi
+
+        # Minutes since 2026-01-01T00:00:00Z (epoch 1767225600). Read by app.config.ts.
+        export ANDROID_VERSION_CODE=$(( ($(date +%s) - 1767225600) / 60 ))
+        echo "Version code: $ANDROID_VERSION_CODE"
+
+        KEYSTORE="$RUNNER_TEMP/upload.jks"
+        trap 'rm -f "$KEYSTORE"' EXIT
+        echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+        npx expo prebuild --platform android --clean --no-install
+        (
+          cd android
+          ./gradlew bundleRelease \
+            -Pandroid.injected.signing.store.file="$KEYSTORE" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+        )
+
+        OUTPUT="$RUNNER_TEMP/$VARIANT.aab"
+        cp android/app/build/outputs/bundle/release/app-release.aab "$OUTPUT"
         echo "path=$OUTPUT" >> "$GITHUB_OUTPUT"
