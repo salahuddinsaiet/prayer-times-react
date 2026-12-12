@@ -63,6 +63,8 @@ const supabaseTransport: transportFunctionType<object> = (props) => {
         os_version: Platform.Version,
       },
       app_version: Constants.expoConfig?.version ?? null,
+      // Set from APP_VARIANT at config time (app.config.ts `extra.appVariant`).
+      app_variant: Constants.expoConfig?.extra?.appVariant ?? null,
     })
     .then(({ error }) => {
       if (error) console.warn('Failed to send log to Supabase:', error.message);

@@ -37,7 +37,7 @@ Release versions of the app send diagnostic logs to the same backend to help fin
 
 - A random device ID created by the app. It is not linked to your name, phone number, advertising ID or any hardware identifier.
 - Your device's operating system and OS version
-- The app version
+- The app version and build type (internal testing or public release)
 - Your selected area and the month being loaded
 - Reminder scheduling details, such as how many reminders were set and which prayers you hid
 - Error messages

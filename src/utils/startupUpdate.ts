@@ -12,7 +12,7 @@ export type StartupUpdatePhase = 'checking' | 'updating' | 'ready';
 
 /** The parts of expo-updates' `useUpdates()` state the phase depends on. */
 export type StartupUpdateState = {
-  /** Whether expo-updates is on (false in dev builds and Expo Go). */
+  /** Whether expo-updates is on (false in dev builds, internal builds and Expo Go). */
   isEnabled: boolean;
   /** Times the JS has been reloaded since the cold start. */
   restartCount: number;

@@ -1,0 +1,36 @@
+name: Set up fastlane
+description: >
+  Sets up Ruby, installs fastlane and signs in to Google Cloud with Workload Identity Federation,
+  acting as the Google Play service account, so fastlane can call the Google Play Developer API
+  without a stored key. The calling job needs `permissions: id-token: write`.
+
+inputs:
+  workload-identity-provider:
+    description: >
+      GCP_WORKLOAD_IDENTITY_PROVIDER repo variable, the provider's resource name
+      (projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>)
+    required: true
+  service-account:
+    description: GCP_PLAY_SERVICE_ACCOUNT repo variable, the service account invited in Play Console
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.3'
+
+    # 2.243 reads the external_account credentials file the auth step writes.
+    - name: Install fastlane
+      shell: bash
+      run: gem install fastlane --no-document --version '~> 2.243'
+
+    # Writes a short-lived credentials file and points GOOGLE_APPLICATION_CREDENTIALS at it;
+    # fastlane picks it up when no json_key is given.
+    - name: Authenticate to Google Cloud
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ inputs.workload-identity-provider }}
+        service_account: ${{ inputs.service-account }}
