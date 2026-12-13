@@ -1,0 +1,50 @@
+name: Upload to Google Play
+description: >
+  Uploads an Android app bundle straight to Google Play with fastlane supply (nothing goes through
+  Expo's servers), signed in with Workload Identity Federation (the job needs
+  `permissions: id-token: write`). Leaves the store listing, images and release notes alone: the
+  listing is synced from fastlane/metadata by play-listing.yml. Fails the job if the upload fails.
+
+inputs:
+  path:
+    description: Path of the .aab to upload
+    required: true
+  track:
+    description: Play track (internal, alpha, beta, production)
+    required: true
+  release-status:
+    description: Release status (completed, draft, inProgress, halted)
+    required: true
+  workload-identity-provider:
+    description: GCP_WORKLOAD_IDENTITY_PROVIDER repo variable (see setup-fastlane)
+    required: true
+  service-account:
+    description: GCP_PLAY_SERVICE_ACCOUNT repo variable (see setup-fastlane)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up fastlane
+      uses: ./.github/actions/setup-fastlane
+      with:
+        workload-identity-provider: ${{ inputs.workload-identity-provider }}
+        service-account: ${{ inputs.service-account }}
+
+    - name: Upload to Google Play
+      shell: bash
+      env:
+        AAB_PATH: ${{ inputs.path }}
+        TRACK: ${{ inputs.track }}
+        RELEASE_STATUS: ${{ inputs.release-status }}
+      run: |
+        fastlane supply \
+          --package_name com.salasaiet.reminder \
+          --aab "$AAB_PATH" \
+          --track "$TRACK" \
+          --release_status "$RELEASE_STATUS" \
+          --skip_upload_metadata \
+          --skip_upload_changelogs \
+          --skip_upload_images \
+          --skip_upload_screenshots \
+          --skip_upload_apk

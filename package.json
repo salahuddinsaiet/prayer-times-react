@@ -1,7 +1,7 @@
 {
   "name": "reminder",
   "main": "expo-router/entry",
-  "version": "1.1.1",
+  "version": "1.2.1",
   "scripts": {
     "start": "APP_VARIANT=development expo start",
     "android": "APP_VARIANT=development expo prebuild -p android && rm -rf android/build/generated/autolinking && APP_VARIANT=development expo run:android",
@@ -59,6 +59,8 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@changesets/changelog-github": "^0.7.0",
+    "@changesets/cli": "^2.31.1",
     "@types/jest": "^29.5.12",
     "@types/react": "~19.1.10",
     "@types/react-native-vector-icons": "^6.4.18",
