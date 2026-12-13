@@ -10,13 +10,22 @@ type PrayerTimeRowProps = {
   time: string;
   /** Whether this is the current/upcoming prayer. */
   isHighlighted: boolean;
+  /** Whether `time` is the user's fixed time (shows a faded `*` before it). */
+  isFixed: boolean;
   /** Theme colors object. */
   colors: Colors;
   /** Called on long-press to open settings popup. */
   onLongPress: () => void;
 };
 
-const PrayerTimeRow = ({ name, time, isHighlighted, colors, onLongPress }: PrayerTimeRowProps) => (
+const PrayerTimeRow = ({
+  name,
+  time,
+  isHighlighted,
+  isFixed,
+  colors,
+  onLongPress,
+}: PrayerTimeRowProps) => (
   <Pressable
     onLongPress={onLongPress}
     style={({ pressed }) => [
@@ -26,8 +35,8 @@ const PrayerTimeRow = ({ name, time, isHighlighted, colors, onLongPress }: Praye
         backgroundColor: pressed
           ? colors.primary + '20'
           : isHighlighted
-            ? colors.primary + '10'
-            : 'transparent',
+          ? colors.primary + '10'
+          : 'transparent',
       },
     ]}
   >
@@ -40,7 +49,12 @@ const PrayerTimeRow = ({ name, time, isHighlighted, colors, onLongPress }: Praye
       />
       <Text style={[styles.timeName, isHighlighted && { color: colors.primary }]}>{name}</Text>
     </View>
-    <Text style={[styles.timeValue, isHighlighted && { color: colors.primary }]}>{time}</Text>
+    <Text style={[styles.timeValue, isHighlighted && { color: colors.primary }]}>
+      {isFixed && (
+        <Text style={{ color: (isHighlighted ? colors.primary : colors.text) + '80' }}>* </Text>
+      )}
+      {time}
+    </Text>
   </Pressable>
 );
 

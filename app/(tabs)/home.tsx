@@ -35,6 +35,7 @@ export default function Home() {
     dateString,
     dayString,
     todayTimes,
+    fixedTimes,
   } = usePTApi({
     area,
   });
@@ -121,6 +122,7 @@ export default function Home() {
                     name={key}
                     time={todayTimes[key]}
                     isHighlighted={key === highlighted}
+                    isFixed={key in fixedTimes}
                     colors={theme.colors}
                     onLongPress={() => setPopupPrayer(key)}
                   />
