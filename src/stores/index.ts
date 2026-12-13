@@ -8,19 +8,24 @@ export {
   subscribeAppearance,
 } from './appearanceStore';
 export {
-  isRemindersEnabled,
-  setRemindersEnabled,
-  getReminderOffset,
-  setReminderOffset,
-  getReminderType,
-  setReminderType,
-  type ReminderType,
+  subscribeRemindersPaused,
+  isRemindersPaused,
+  setRemindersPaused,
   hasSeenReminderPrompt,
   setReminderPromptSeen,
   subscribeDisabledPrayers,
   getDisabledPrayers,
   setDisabledPrayers,
 } from './notificationStore';
+export {
+  subscribePrayerSettings,
+  getAllPrayerSettings,
+  getPrayerSettings,
+  setPrayerSettings,
+  setEveryPrayerReminder,
+  resetPrayerSettings,
+  getFixedTimes,
+} from './prayerSettingsStore';
 export { getDeviceId } from './deviceStore';
 export { hasSeenQiblaTips, setQiblaTipsSeen } from './qiblaStore';
 export { getHijriAdjustment, setHijriAdjustment } from './hijriStore';

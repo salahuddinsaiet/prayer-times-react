@@ -15,6 +15,9 @@ const PRAYERS: Record<string, PrayerInfo> = {
   isha: { label: 'Isha', icon: 'moon' },
 };
 
+/** Every prayer's display name, in Fajr → Isha order. Per-prayer settings are keyed by these. */
+export const PRAYER_LABELS: readonly string[] = Object.values(PRAYERS).map(({ label }) => label);
+
 const FALLBACK_ICON = 'clock';
 
 const DISPLAY_TO_DB: Record<string, string> = Object.fromEntries(

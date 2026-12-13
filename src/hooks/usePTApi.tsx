@@ -5,7 +5,11 @@ import {
   setCachedTimes,
   getDisabledPrayers,
   subscribeDisabledPrayers,
+  getAllPrayerSettings,
+  subscribePrayerSettings,
 } from '@/stores';
+import { applyFixedTimes } from '@/utils/fixedTimes';
+import { fixedTimesOf } from '@/utils/prayerSettings';
 import { getNextDay, getPrevDay, dateToString, isSameDay } from '@/utils/date';
 import { fetchTimes, areaToSlug } from '@/services/prayerTimes';
 import { toDisplayNames } from '@/utils/prayerNames';
@@ -22,10 +26,18 @@ function usePTApi({ area }: { area: string }) {
   // When the app was last opened or brought back to the foreground. No timer: it only moves then.
   const [now, setNow] = useState<Date>(new Date());
   const hiddenPrayers = useSyncExternalStore(subscribeDisabledPrayers, getDisabledPrayers);
+  const prayerSettings = useSyncExternalStore(subscribePrayerSettings, getAllPrayerSettings);
+  // Fixed times keyed by display name; a prayer in here shows `*` before its time.
+  const fixedTimes = useMemo(() => fixedTimesOf(prayerSettings), [prayerSettings]);
 
   const [times, setTimes] = useState<MonthTimes>({});
   // Derived so no handler can read the wrong month: null until `date`'s month is loaded.
-  const todayTimes = useMemo(() => getTimesForDay(times, date) ?? null, [times, date]);
+  const publishedTimes = useMemo(() => getTimesForDay(times, date) ?? null, [times, date]);
+  // Effective times (fixed time if set, else published), still in Fajr → Isha order.
+  const todayTimes = useMemo(
+    () => (publishedTimes ? applyFixedTimes(publishedTimes, fixedTimes) : null),
+    [publishedTimes, fixedTimes]
+  );
 
   const setDateWithSave = (newDate: Date, save: Date | null = null) => {
     setSavedDate(save || date);
@@ -124,13 +136,15 @@ function usePTApi({ area }: { area: string }) {
     const showingToday = isSameDay(date, now);
     if (!showingToday && !isSameDay(date, getNextDay(now))) return '';
     // Showing tomorrow: today may be in the previous month, which is then only in the cache.
-    const nowTimes = showingToday
-      ? todayTimes
-      : (getTimesForDay(times, now) ?? getTimesForDay(getCachedTimes(now, area) ?? {}, now));
-    if (!nowTimes) return '';
+    const publishedNow = showingToday
+      ? publishedTimes
+      : getTimesForDay(times, now) ?? getTimesForDay(getCachedTimes(now, area) ?? {}, now);
+    if (!publishedNow) return '';
+    // Effective times, so a fixed time can move the highlight "up" past a neighbour.
+    const nowTimes = applyFixedTimes(publishedNow, fixedTimes);
     const next = getNextPrayer(nowTimes, showingToday ? null : todayTimes, hiddenPrayers, now);
     return next && isSameDay(next.date, date) ? next.name : '';
-  }, [todayTimes, times, date, now, area, hiddenPrayers]);
+  }, [todayTimes, publishedTimes, fixedTimes, times, date, now, area, hiddenPrayers]);
 
   return {
     isLoading,
@@ -143,6 +157,8 @@ function usePTApi({ area }: { area: string }) {
     dayString,
     highlighted,
     todayTimes,
+    publishedTimes,
+    fixedTimes,
   };
 }
 

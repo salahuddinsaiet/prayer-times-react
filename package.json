@@ -5,6 +5,7 @@
   "scripts": {
     "start": "APP_VARIANT=development expo start",
     "android": "APP_VARIANT=development expo prebuild -p android && rm -rf android/build/generated/autolinking && APP_VARIANT=development expo run:android",
+    "android:clean": "APP_VARIANT=development expo prebuild -p android --clean && rm -rf android/build/generated/autolinking && APP_VARIANT=development expo run:android",
     "android:release": "expo prebuild -p android && rm -rf android/build/generated/autolinking && expo run:android --variant release",
     "ios": "APP_VARIANT=development expo run:ios",
     "web": "expo start --web",
@@ -17,6 +18,7 @@
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
+    "@react-native-community/datetimepicker": "8.4.4",
     "@react-navigation/bottom-tabs": "^7.2.0",
     "@react-navigation/native": "^7.0.14",
     "@react-navigation/native-stack": "^7.2.0",

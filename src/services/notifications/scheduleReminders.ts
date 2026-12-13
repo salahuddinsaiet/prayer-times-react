@@ -3,11 +3,9 @@ import {
   getArea,
   getCachedTimes,
   setCachedTimes,
-  isRemindersEnabled,
-  getReminderOffset,
+  isRemindersPaused,
+  getAllPrayerSettings,
   getDisabledPrayers,
-  getReminderType,
-  type ReminderType,
 } from '@/stores';
 import {
   alarmsAvailable,
@@ -16,13 +14,16 @@ import {
   scheduleAlarm,
 } from '@/services/alarms/alarm';
 import { fetchTimes, areaToSlug } from '@/services/prayerTimes';
-import { toDisplayNames } from '@/utils/prayerNames';
+import { PRAYER_LABELS, toDisplayNames } from '@/utils/prayerNames';
 import { mapDays, type MonthTimes } from '@/utils/monthTimes';
 import {
+  EMPTY_PLAN,
   REMINDER_DAYS,
   REMINDER_TYPE,
+  anyReminderWanted,
   buildReminders,
   planSync,
+  reminderChoices,
   upcomingDays,
   type Reminder,
   type ReminderPlan,
@@ -88,11 +89,19 @@ async function getScheduledReminders(): Promise<ScheduledReminder[]> {
 }
 
 // The reminders that should be scheduled, or null when they can't be worked out and the
-// scheduled ones should be left as they are. Reminders off → none, so all are cancelled.
+// scheduled ones should be left as they are. Paused, or every visible prayer Off → none, so all
+// are cancelled, also without notification permission.
 async function planReminders(): Promise<ReminderPlan | null> {
-  if (!isRemindersEnabled()) {
-    return { reminders: [], missingDays: [] };
-  }
+  if (isRemindersPaused()) return EMPTY_PLAN;
+
+  const settings = getAllPrayerSettings();
+  const choices = reminderChoices({
+    settings,
+    hidden: getDisabledPrayers(),
+    labels: PRAYER_LABELS,
+    canUseAlarms: alarmsAvailable(),
+  });
+  if (!anyReminderWanted(choices)) return EMPTY_PLAN;
 
   if (!(await notificationPermissionGranted())) {
     log.debug('scheduleReminders: notification permission not granted', {
@@ -115,23 +124,12 @@ async function planReminders(): Promise<ReminderPlan | null> {
 
   // Read the time after loading: a reminder that fired during a slow fetch is no longer
   // scheduled, so with an older time it would look missing and be scheduled again in the past.
-  return buildReminders({
-    now: new Date(),
-    months,
-    minutesBefore: getReminderOffset(),
-    hidden: getDisabledPrayers(),
-  });
+  return buildReminders({ now: new Date(), months, settings, choices });
 }
 
 async function getScheduledPrayerAlarms(): Promise<ScheduledReminder[]> {
   const alarms = await getScheduledAlarms();
   return alarms.map(({ id, fireAt, body }) => ({ id, fireAt, body }));
-}
-
-// The type the sync schedules: a saved Alarm only counts where the alarm module exists, so iOS
-// and builds without it keep getting notifications.
-function effectiveReminderType(): ReminderType {
-  return getReminderType() === 'alarm' && alarmsAvailable() ? 'alarm' : 'notification';
 }
 
 // Schedules reminders as notifications; returns the ids of the ones scheduled.
@@ -192,55 +190,56 @@ async function sync(): Promise<void> {
     const plan = await planReminders();
     if (!plan) return;
 
-    const reminderType = effectiveReminderType();
     const [notifications, alarms] = await Promise.all([
       getScheduledReminders(),
       getScheduledPrayerAlarms(),
     ]);
-    const { toSchedule, cancelNotifications, cancelAlarms } = planSync({
-      plan,
-      type: reminderType,
-      notifications,
-      alarms,
-    });
+    const {
+      scheduleNotifications: toNotify,
+      scheduleAlarms: toAlarm,
+      cancelNotifications,
+      cancelAlarms,
+    } = planSync({ plan, notifications, alarms });
 
     // Schedule before cancelling, soonest first, so a run cut off partway has already covered
-    // the nearest prayers and, when switching type, leaves both rather than neither.
-    const ids =
-      reminderType === 'alarm'
-        ? await schedulePrayerAlarms(toSchedule)
-        : await scheduleNotifications(toSchedule);
-    toSchedule.forEach((reminder, i) => {
-      if (ids[i]) {
-        log.debug('scheduleReminders: scheduled reminder', {
-          type: 'sync-reminders',
-          reminderType,
-          prayer: reminder.prayer,
-          time: reminder.fireAt.toLocaleString(),
-        });
-      }
-    });
+    // the nearest prayers and, when a prayer switches type, leaves both copies rather than neither.
+    const [notificationIds, alarmIds] = await Promise.all([
+      scheduleNotifications(toNotify),
+      schedulePrayerAlarms(toAlarm),
+    ]);
+    const scheduled = [
+      ...toNotify.filter((_, i) => notificationIds[i]),
+      ...toAlarm.filter((_, i) => alarmIds[i]),
+    ];
+    for (const reminder of scheduled) {
+      log.debug('scheduleReminders: scheduled reminder', {
+        type: 'sync-reminders',
+        reminderType: reminder.kind,
+        prayer: reminder.prayer,
+        time: reminder.fireAt.toLocaleString(),
+      });
+    }
 
     if (cancelNotifications.length > 0) {
       await clearScheduledNotifications(cancelNotifications);
     }
     await cancelPrayerAlarms(cancelAlarms);
 
-    // Warn so this reaches Supabase: with reminders on, none wanted is likely a fault.
-    if (plan.reminders.length === 0 && isRemindersEnabled()) {
-      log.warn('scheduleReminders: 0 reminders scheduled while reminders are enabled', {
+    // Warn so this reaches Supabase: paused and every-prayer-Off plans have no choices, so with
+    // some prayer on, none wanted is likely a fault.
+    if (plan.reminders.length === 0 && anyReminderWanted(plan.choices)) {
+      log.warn('scheduleReminders: 0 reminders scheduled while some prayers have reminders', {
         type: 'sync-reminders',
-        reminderType,
-        hidden: getDisabledPrayers(),
+        choices: plan.choices,
         missingDays: plan.missingDays,
       });
     }
 
     log.info('scheduleReminders: sync complete', {
       type: 'sync-reminders',
-      reminderType,
       wanted: plan.reminders.length,
-      scheduled: ids.filter(Boolean).length,
+      scheduledNotifications: notificationIds.filter(Boolean).length,
+      scheduledAlarms: alarmIds.filter(Boolean).length,
       cancelledNotifications: cancelNotifications.length,
       cancelledAlarms: cancelAlarms.length,
       days: REMINDER_DAYS - plan.missingDays.length,
@@ -253,8 +252,9 @@ async function sync(): Promise<void> {
 }
 
 // Make the scheduled prayer reminders match the current settings: today's remaining prayers
-// plus the next 6 days when reminders are on, none when off, as notifications or alarms by the
-// reminder type (the other type is cancelled). Each reminder's id is its day and
+// plus the next 6 days for each prayer that isn't Off or hidden, none while paused, as a
+// notification or an alarm by that prayer's type (its copy in the other scheduler is cancelled),
+// at its effective time minus its offset. Each reminder's id is its day and
 // prayer, so only missing or changed reminders are scheduled (replacing any old one) and
 // unwanted ones are cancelled; a run cut off partway loses nothing. Runs one at a time, and
 // calls made during a run share one rerun.

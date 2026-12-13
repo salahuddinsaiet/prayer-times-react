@@ -9,7 +9,10 @@ import Scrim from '@/components/Scrim';
 import usePTApi from '@/hooks/usePTApi';
 import useHijriDate from '@/hooks/useHijriDate';
 import useDisabledPrayers from '@/hooks/notifications/useDisabledPrayers';
-import useReminderPrompt from '@/hooks/notifications/useReminderPrompt';
+import useReminderPrompt, { PROMPT_REMINDER_OFFSET } from '@/hooks/notifications/useReminderPrompt';
+import useReminderLines from '@/hooks/notifications/useReminderLines';
+import usePrayerSettingsPopup from '@/hooks/notifications/usePrayerSettingsPopup';
+import PrayerSettingsPopup from '@/components/PrayerSettingsPopup';
 import useArea from '@/hooks/useArea';
 import OptionsMenu from '@/components/OptionsMenu';
 import { SHARE_APP_MESSAGE } from '@/config/shareApp';
@@ -35,13 +38,17 @@ export default function Home() {
     dateString,
     dayString,
     todayTimes,
+    publishedTimes,
+    fixedTimes,
   } = usePTApi({
     area,
   });
+  const reminderLines = useReminderLines(todayTimes);
   const { hijriDateString, hijriDateInfoList } = useHijriDate(date);
-  const { togglePrayer, isPrayerDisabled } = useDisabledPrayers();
+  const { isPrayerDisabled } = useDisabledPrayers();
   const reminderPrompt = useReminderPrompt();
   const [popupPrayer, setPopupPrayer] = useState<string | null>(null);
+  const prayerPopup = usePrayerSettingsPopup(popupPrayer);
   const [hijriInfoVisible, setHijriInfoVisible] = useState(false);
   const hasHijriInfo = hijriDateInfoList.length > 0;
   const handleShareApp = async () => {
@@ -111,7 +118,7 @@ export default function Home() {
             </View>
           </View>
 
-          <Card style={styles.timesCard}>
+          <Card style={styles.timesCard} gap={6}>
             {todayTimes &&
               Object.keys(todayTimes)
                 .filter((key) => !isPrayerDisabled(key))
@@ -121,6 +128,8 @@ export default function Home() {
                     name={key}
                     time={todayTimes[key]}
                     isHighlighted={key === highlighted}
+                    isFixed={key in fixedTimes}
+                    reminder={reminderLines[key]}
                     colors={theme.colors}
                     onLongPress={() => setPopupPrayer(key)}
                   />
@@ -141,30 +150,24 @@ export default function Home() {
             />
           </View>
         </View>
-        <ConfirmPopup
-          visible={popupPrayer !== null}
-          title={
-            popupPrayer && isPrayerDisabled(popupPrayer)
-              ? `Show ${popupPrayer}?`
-              : `Hide ${popupPrayer}?`
-          }
-          message={
-            popupPrayer && isPrayerDisabled(popupPrayer)
-              ? `${popupPrayer} will be visible on the home screen and notifications will resume.`
-              : `${popupPrayer} will be hidden from the home screen. You will no longer receive notifications for this prayer.`
-          }
-          confirmLabel={popupPrayer && isPrayerDisabled(popupPrayer) ? 'Show' : 'Hide'}
-          dismissLabel="Cancel"
-          onConfirm={() => {
-            if (popupPrayer) togglePrayer(popupPrayer);
-            setPopupPrayer(null);
-          }}
-          onDismiss={() => setPopupPrayer(null)}
-        />
+        {prayerPopup.shownPrayer && (
+          <PrayerSettingsPopup
+            visible={popupPrayer !== null}
+            prayer={prayerPopup.shownPrayer}
+            publishedTime={publishedTimes?.[prayerPopup.shownPrayer]}
+            draft={prayerPopup.draft}
+            onChange={prayerPopup.update}
+            reminderSection={prayerPopup.reminderSection}
+            canUseAlarms={prayerPopup.canUseAlarms}
+            onAllow={prayerPopup.allow}
+            onSave={prayerPopup.save}
+            onClose={() => setPopupPrayer(null)}
+          />
+        )}
         <ConfirmPopup
           visible={reminderPrompt.visible}
           title="Get prayer reminders?"
-          message={`We'll notify you ${reminderPrompt.reminderOffset} minutes before each prayer.`}
+          message={`We'll notify you ${PROMPT_REMINDER_OFFSET} minutes before each prayer.`}
           confirmLabel="Turn on"
           dismissLabel="Not now"
           onConfirm={reminderPrompt.turnOn}
@@ -235,7 +238,6 @@ const styles = StyleSheet.create({
   },
   timesCard: {
     padding: 8,
-    gap: 6,
   },
   navRow: {
     flexDirection: 'row',
