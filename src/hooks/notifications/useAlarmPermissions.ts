@@ -44,7 +44,9 @@ function useAlarmPermissions() {
     });
   }
 
-  return { canFullScreen, notificationsAllowed, openFullScreenSettings };
+  // `refresh` re-checks at once, e.g. after the permission dialog, which doesn't reliably
+  // change the app state.
+  return { canFullScreen, notificationsAllowed, openFullScreenSettings, refresh };
 }
 
 export default useAlarmPermissions;
