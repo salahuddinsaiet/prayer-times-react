@@ -1,5 +1,5 @@
 import { Colors, Theme } from '@rneui/themed';
-import { StyleProp, TextStyle } from 'react-native';
+import { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 const font = { fontSize: 18, fontFamily: 'Inter-Medium' };
 
@@ -15,6 +15,12 @@ const components = {
       // invisible on our light bgLight buttons). Buttons with a colored
       // background (e.g. Qibla's primary button) override this explicitly.
       titleStyle: { ...font, color: theme.colors.primary, ...(props.titleStyle as object) },
+      // RNEUI draws outline borders at hairline width (one physical pixel), which looks
+      // faint and jagged on rounded corners. Use 1 dp; a caller's buttonStyle still wins.
+      buttonStyle: [
+        props.type === 'outline' && { borderWidth: 1 },
+        props.buttonStyle as StyleProp<ViewStyle>,
+      ],
       ...(icon ? { icon: { color: theme.colors.primary, ...icon } } : {}),
     };
   },
