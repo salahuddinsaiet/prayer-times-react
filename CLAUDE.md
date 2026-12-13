@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm start                # Start dev server (APP_VARIANT=development)
 npm run android          # Prebuild + run the dev build (com.salasaiet.reminder.dev)
+npm run android:clean    # Same, but regenerates android/ from scratch (after switching branches with other native plugins)
 npm run android:release  # Prebuild + run a production-ID release build (com.salasaiet.reminder)
 npm run ios              # Run on iOS (dev variant)
 expo start --web    # Run on web
