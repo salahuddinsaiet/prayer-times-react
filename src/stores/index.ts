@@ -8,16 +8,9 @@ export {
   subscribeAppearance,
 } from './appearanceStore';
 export {
-  isRemindersEnabled,
-  setRemindersEnabled,
   subscribeRemindersPaused,
   isRemindersPaused,
   setRemindersPaused,
-  getReminderOffset,
-  setReminderOffset,
-  getReminderType,
-  setReminderType,
-  type ReminderType,
   hasSeenReminderPrompt,
   setReminderPromptSeen,
   subscribeDisabledPrayers,

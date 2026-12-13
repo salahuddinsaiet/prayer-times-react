@@ -1,8 +1,12 @@
-import type { ReminderType } from '@/stores';
 import { addDays } from './date';
 import { applyFixedTimes } from './fixedTimes';
 import { dayKey, getTimesForDay, type MonthTimes } from './monthTimes';
-import { fixedTimesOf, settingsFor, type PrayerSettingsMap } from './prayerSettings';
+import {
+  fixedTimesOf,
+  settingsFor,
+  type PrayerSettingsMap,
+  type ReminderType,
+} from './prayerSettings';
 
 /** Days covered by each scheduling run: today plus the next 6. */
 export const REMINDER_DAYS = 7;

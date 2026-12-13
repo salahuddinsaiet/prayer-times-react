@@ -9,21 +9,12 @@ export default function Settings() {
   const router = useRouter();
 
   return (
-    <Page
-      title="Settings"
-      options={{ headerBackVisible: true }}
-      contentStyle={styles.content}
-    >
+    <Page title="Settings" options={{ headerBackVisible: true }} contentStyle={styles.content}>
       <Card gap={20} style={styles.card}>
         <SettingsMenuRow
           label="Appearance"
           iconName="image"
           onPress={() => router.push('/settings/appearance')}
-        />
-        <SettingsMenuRow
-          label="Notifications"
-          iconName="bell"
-          onPress={() => router.push('/settings/notifications')}
         />
         <SettingsMenuRow
           label="Preferences"

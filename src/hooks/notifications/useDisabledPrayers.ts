@@ -2,26 +2,19 @@ import { useSyncExternalStore } from 'react';
 import { subscribeDisabledPrayers, getDisabledPrayers, setDisabledPrayers } from '@/stores';
 import { syncPrayerReminders } from '@/services/notifications/scheduleReminders';
 
+// Hidden prayers. Hiding happens in the prayer settings popup; showing in Settings → Preferences.
 function useDisabledPrayers() {
   const disabledPrayers = useSyncExternalStore(subscribeDisabledPrayers, getDisabledPrayers);
 
   const isPrayerDisabled = (name: string) => disabledPrayers.includes(name);
 
-  const togglePrayer = (name: string) => {
-    const updated = isPrayerDisabled(name)
-      ? disabledPrayers.filter((p) => p !== name)
-      : [...disabledPrayers, name];
-
-    setDisabledPrayers(updated);
+  // Back on Home with its kept settings, and its reminders re-synced.
+  const showPrayer = (name: string) => {
+    setDisabledPrayers(disabledPrayers.filter((p) => p !== name));
     syncPrayerReminders();
   };
 
-  const resetAll = () => {
-    setDisabledPrayers([]);
-    syncPrayerReminders();
-  };
-
-  return { disabledPrayers, togglePrayer, isPrayerDisabled, resetAll };
+  return { disabledPrayers, isPrayerDisabled, showPrayer };
 }
 
 export default useDisabledPrayers;

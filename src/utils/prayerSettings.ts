@@ -1,6 +1,9 @@
 /** How a prayer's reminder is delivered, or `off` for no reminder. */
 export type PrayerReminderChoice = 'off' | 'notification' | 'alarm';
 
+/** How a reminder is delivered: a notification, or an alarm that rings (Android only). */
+export type ReminderType = Exclude<PrayerReminderChoice, 'off'>;
+
 /** One prayer's own settings. */
 export type PrayerSettings = {
   /** Reminder for this prayer. A saved `alarm` counts as `notification` where alarms aren't available. */
