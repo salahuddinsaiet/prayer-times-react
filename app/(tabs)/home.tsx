@@ -10,6 +10,7 @@ import usePTApi from '@/hooks/usePTApi';
 import useHijriDate from '@/hooks/useHijriDate';
 import useDisabledPrayers from '@/hooks/notifications/useDisabledPrayers';
 import useReminderPrompt from '@/hooks/notifications/useReminderPrompt';
+import useReminderLines from '@/hooks/notifications/useReminderLines';
 import useArea from '@/hooks/useArea';
 import OptionsMenu from '@/components/OptionsMenu';
 import { SHARE_APP_MESSAGE } from '@/config/shareApp';
@@ -39,6 +40,7 @@ export default function Home() {
   } = usePTApi({
     area,
   });
+  const reminderLines = useReminderLines(todayTimes);
   const { hijriDateString, hijriDateInfoList } = useHijriDate(date);
   const { togglePrayer, isPrayerDisabled } = useDisabledPrayers();
   const reminderPrompt = useReminderPrompt();
@@ -112,7 +114,7 @@ export default function Home() {
             </View>
           </View>
 
-          <Card style={styles.timesCard}>
+          <Card style={styles.timesCard} gap={6}>
             {todayTimes &&
               Object.keys(todayTimes)
                 .filter((key) => !isPrayerDisabled(key))
@@ -123,6 +125,7 @@ export default function Home() {
                     time={todayTimes[key]}
                     isHighlighted={key === highlighted}
                     isFixed={key in fixedTimes}
+                    reminder={reminderLines[key]}
                     colors={theme.colors}
                     onLongPress={() => setPopupPrayer(key)}
                   />
@@ -237,7 +240,6 @@ const styles = StyleSheet.create({
   },
   timesCard: {
     padding: 8,
-    gap: 6,
   },
   navRow: {
     flexDirection: 'row',
