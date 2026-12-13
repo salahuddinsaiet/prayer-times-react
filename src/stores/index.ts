@@ -10,6 +10,9 @@ export {
 export {
   isRemindersEnabled,
   setRemindersEnabled,
+  subscribeRemindersPaused,
+  isRemindersPaused,
+  setRemindersPaused,
   getReminderOffset,
   setReminderOffset,
   getReminderType,

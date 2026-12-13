@@ -10,6 +10,30 @@ export function setRemindersEnabled(enabled: boolean): void {
   getStorage().set('remindersEnabled', enabled);
 }
 
+// --- Pause all reminders ---
+
+let pausedListeners: (() => void)[] = [];
+
+export function subscribeRemindersPaused(listener: () => void) {
+  pausedListeners = [...pausedListeners, listener];
+  return () => {
+    pausedListeners = pausedListeners.filter((l) => l !== listener);
+  };
+}
+
+/** Whether Pause all reminders is on: no prayer gets a reminder, settings are kept. */
+export function isRemindersPaused(): boolean {
+  return getStorage().getBoolean('remindersPaused') ?? false;
+}
+
+/** Turns Pause all reminders on or off. Callers re-sync reminders afterwards. */
+export function setRemindersPaused(paused: boolean): void {
+  getStorage().set('remindersPaused', paused);
+  for (const listener of pausedListeners) {
+    listener();
+  }
+}
+
 // --- Reminder offset ---
 
 export function getReminderOffset(): number {
