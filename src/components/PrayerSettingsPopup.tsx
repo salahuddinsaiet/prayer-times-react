@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, Icon, Overlay, Slider, Text, useTheme } from '@rneui/themed';
+import type { ReactNode } from 'react';
+import { Button, Icon, Overlay, Slider, Switch, Text, useTheme } from '@rneui/themed';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import SettingsSwitchRow from '@/components/SettingsSwitchRow';
 import type {
   PrayerSettingsDraft,
   ReminderSectionState,
@@ -41,6 +41,26 @@ const TYPE_OPTIONS: { type: PrayerReminderChoice; label: string }[] = [
   { type: 'notification', label: 'Notification' },
   { type: 'alarm', label: 'Alarm' },
 ];
+
+type SettingRowProps = {
+  /** Text on the left of the row. */
+  label: string;
+  /** Faded line under the label, if any. */
+  hint?: string;
+  /** The control on the right. */
+  children: ReactNode;
+};
+
+/** Label with an optional hint under it on the left, a control on the right. */
+const SettingRow = ({ label, hint, children }: SettingRowProps) => (
+  <View style={styles.row}>
+    <View style={styles.rowText}>
+      <Text style={styles.label}>{label}</Text>
+      {hint && <Text style={styles.hint}>{hint}</Text>}
+    </View>
+    {children}
+  </View>
+);
 
 const PrayerSettingsPopup = ({
   visible,
@@ -99,18 +119,70 @@ const PrayerSettingsPopup = ({
       overlayStyle={[styles.overlay, { backgroundColor: theme.colors.background }]}
     >
       <View style={styles.content}>
-        <View>
+        <View style={styles.row}>
           <Text style={styles.title}>{prayer}</Text>
-          {publishedTime && <Text style={styles.subtitle}>Published time {publishedTime}</Text>}
+          {publishedTime && (
+            <View
+              style={[
+                styles.tag,
+                { backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary },
+              ]}
+            >
+              <Text style={[styles.tagText, { color: theme.colors.primary }]}>{publishedTime}</Text>
+            </View>
+          )}
         </View>
 
-        <View style={styles.section}>
-          <SettingsSwitchRow
-            label="Hide prayer"
+        <SettingRow
+          label="Hide prayer"
+          hint={hidden ? 'Reminders are turned off for hidden prayers.' : undefined}
+        >
+          <Switch
             value={hidden}
             onValueChange={(value) => onChange({ hidden: value })}
+            // RNEUI paints thumb and track both in primary, hiding the thumb when on
+            thumbColor={hidden ? theme.colors.primary : theme.colors.text}
+            trackColor={{ true: `${theme.colors.primary}80`, false: theme.colors.sliderTrack }}
           />
-          {hidden && <Text style={styles.hint}>Reminders are turned off for hidden prayers.</Text>}
+        </SettingRow>
+
+        <View style={[styles.section, hidden && styles.disabled]}>
+          <SettingRow label="Fixed time" hint={fixedTime ? undefined : 'Uses the actual time.'}>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: theme.colors.bgLight, borderColor: theme.colors.sliderTrack },
+              ]}
+            >
+              <Pressable disabled={hidden} onPress={openPicker} hitSlop={8}>
+                <Text style={[styles.pillText, !fixedTime && { color: faded }]}>
+                  {fixedTime ?? 'Not set'}
+                </Text>
+              </Pressable>
+              {fixedTime && (
+                <Pressable
+                  disabled={hidden}
+                  onPress={() => {
+                    setIosPickerOpen(false);
+                    onChange({ fixedTime: undefined });
+                  }}
+                  hitSlop={12}
+                  accessibilityLabel="Clear fixed time"
+                >
+                  <Icon name="x" type="feather" size={14} color={faded} />
+                </Pressable>
+              )}
+            </View>
+          </SettingRow>
+          {Platform.OS === 'ios' && iosPickerOpen && !hidden && (
+            <DateTimePicker
+              value={pickerValue}
+              mode="time"
+              display="spinner"
+              is24Hour
+              onChange={(_, date) => date && onChange({ fixedTime: dateToTime(date) })}
+            />
+          )}
         </View>
 
         <View style={[styles.section, hidden && styles.disabled]}>
@@ -187,47 +259,6 @@ const PrayerSettingsPopup = ({
           )}
         </View>
 
-        <View style={[styles.section, hidden && styles.disabled]}>
-          <View style={styles.row}>
-            <Text style={styles.label}>Fixed time</Text>
-            <View
-              style={[
-                styles.pill,
-                { backgroundColor: theme.colors.bgLight, borderColor: theme.colors.sliderTrack },
-              ]}
-            >
-              <Pressable disabled={hidden} onPress={openPicker} hitSlop={8}>
-                <Text style={[styles.pillText, !fixedTime && { color: faded }]}>
-                  {fixedTime ?? 'Not set'}
-                </Text>
-              </Pressable>
-              {fixedTime && (
-                <Pressable
-                  disabled={hidden}
-                  onPress={() => {
-                    setIosPickerOpen(false);
-                    onChange({ fixedTime: undefined });
-                  }}
-                  hitSlop={12}
-                  accessibilityLabel="Clear fixed time"
-                >
-                  <Icon name="x" type="feather" size={14} color={faded} />
-                </Pressable>
-              )}
-            </View>
-          </View>
-          {!fixedTime && <Text style={styles.hint}>Uses the published time.</Text>}
-          {Platform.OS === 'ios' && iosPickerOpen && !hidden && (
-            <DateTimePicker
-              value={pickerValue}
-              mode="time"
-              display="spinner"
-              is24Hour
-              onChange={(_, date) => date && onChange({ fixedTime: dateToTime(date) })}
-            />
-          )}
-        </View>
-
         <View style={styles.actions}>
           <Button
             title="Cancel"
@@ -267,10 +298,15 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: 'Inter-SemiBold',
   },
-  subtitle: {
+  tag: {
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  tagText: {
     fontSize: 13,
-    opacity: 0.6,
-    marginTop: 2,
+    fontFamily: 'Inter-Medium',
   },
   section: {
     gap: 8,
@@ -279,24 +315,29 @@ const styles = StyleSheet.create({
     opacity: DISABLED_OPACITY,
   },
   label: {
-    fontSize: 16,
+    fontSize: 15,
   },
   sublabel: {
-    fontSize: 14,
+    fontSize: 13,
     opacity: 0.8,
   },
   hint: {
-    fontSize: 12,
+    fontSize: 13,
     opacity: 0.6,
   },
   message: {
-    fontSize: 14,
+    fontSize: 13,
     opacity: 0.8,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+  },
+  rowText: {
+    flex: 1,
+    gap: 2,
   },
   chips: {
     flexDirection: 'row',
@@ -317,14 +358,14 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    gap: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
     borderRadius: 8,
     borderWidth: 1,
   },
   pillText: {
-    fontSize: 16,
+    fontSize: 13,
     fontFamily: 'Inter-Medium',
   },
   allowButton: {
