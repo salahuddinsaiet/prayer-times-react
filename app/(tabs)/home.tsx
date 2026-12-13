@@ -9,7 +9,7 @@ import Scrim from '@/components/Scrim';
 import usePTApi from '@/hooks/usePTApi';
 import useHijriDate from '@/hooks/useHijriDate';
 import useDisabledPrayers from '@/hooks/notifications/useDisabledPrayers';
-import useReminderPrompt from '@/hooks/notifications/useReminderPrompt';
+import useReminderPrompt, { PROMPT_REMINDER_OFFSET } from '@/hooks/notifications/useReminderPrompt';
 import useReminderLines from '@/hooks/notifications/useReminderLines';
 import useArea from '@/hooks/useArea';
 import OptionsMenu from '@/components/OptionsMenu';
@@ -169,7 +169,7 @@ export default function Home() {
         <ConfirmPopup
           visible={reminderPrompt.visible}
           title="Get prayer reminders?"
-          message={`We'll notify you ${reminderPrompt.reminderOffset} minutes before each prayer.`}
+          message={`We'll notify you ${PROMPT_REMINDER_OFFSET} minutes before each prayer.`}
           confirmLabel="Turn on"
           dismissLabel="Not now"
           onConfirm={reminderPrompt.turnOn}
