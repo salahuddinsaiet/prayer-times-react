@@ -1,7 +1,7 @@
 {
   "name": "reminder",
   "main": "expo-router/entry",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "scripts": {
     "start": "APP_VARIANT=development expo start",
     "android": "APP_VARIANT=development expo prebuild -p android && rm -rf android/build/generated/autolinking && APP_VARIANT=development expo run:android",
