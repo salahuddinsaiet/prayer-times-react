@@ -1,81 +1,35 @@
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { ToastAndroid } from 'react-native';
-import {
-  getNotificationPermission,
-  requestNotificationPermission,
-} from '@/services/notifications/notification';
+import { requestNotificationPermission } from '@/services/notifications/notification';
 import { ensureChannelsExist } from '@/services/notifications/setup';
 import { syncPrayerReminders } from '@/services/notifications/scheduleReminders';
 import { sendPreviewNotification } from '@/services/notifications/testNotification';
 import {
-  isRemindersEnabled,
-  setRemindersEnabled,
-  getReminderOffset,
-  setReminderOffset as storeSetReminderOffset,
-  getReminderType,
-  setReminderType as storeSetReminderType,
-  type ReminderType,
+  isRemindersPaused,
+  resetPrayerSettings,
+  setRemindersPaused,
+  subscribeRemindersPaused,
 } from '@/stores';
 import { alarmsAvailable, testAlarm } from '@/services/alarms/alarm';
+import type { ReminderType } from '@/utils/prayerSettings';
 import log from '@/utils/logger';
 
-/** Outcome of turning reminders on: `blocked` means only Android settings can allow them. */
-export type EnableRemindersResult = 'granted' | 'denied' | 'blocked';
-
+// App-wide prayer reminder preferences (Settings → Preferences).
 function usePrayerReminders() {
-  // Follows the saved setting, not the scheduled count: nothing may be scheduled while
-  // reminders are on (e.g. offline with no cached month).
-  const [isEnabled, setIsEnabled] = useState(isRemindersEnabled);
+  const paused = useSyncExternalStore(subscribeRemindersPaused, isRemindersPaused);
 
-  // Checks the real permission each time, so allowing notifications in Android settings
-  // takes effect on the next tap.
-  async function enable(): Promise<EnableRemindersResult> {
-    const { granted, canAskAgain } = await getNotificationPermission();
+  // Applies at once: paused cancels every reminder, unpaused schedules them as saved.
+  function setPaused(value: boolean) {
+    setRemindersPaused(value);
+    syncPrayerReminders();
+  }
 
-    if (!granted) {
-      if (!canAskAgain) {
-        log.info('usePrayerReminders: permission blocked', {
-          type: 'request-notification-permission',
-        });
-        return 'blocked';
-      }
-      if (!(await requestNotificationPermission())) {
-        log.info('usePrayerReminders: permission denied', {
-          type: 'request-notification-permission',
-        });
-        return 'denied';
-      }
-    }
-
+  // Every prayer → Notification, 5 min, fixed times deleted; hidden prayers and Pause are kept.
+  // Saved whatever the permission answer: reminders start on the first sync once allowed.
+  async function resetPreferences() {
+    resetPrayerSettings();
+    await requestNotificationPermission();
     await ensureChannelsExist();
-    setRemindersEnabled(true);
-    setIsEnabled(true);
-    // Not awaited: the switch turns on now and reminders are scheduled in the background.
-    syncPrayerReminders();
-    return 'granted';
-  }
-
-  // With reminders saved as off, the sync cancels every prayer reminder. It runs after any
-  // scheduling already in progress, so nothing is scheduled after this.
-  async function disable() {
-    setRemindersEnabled(false);
-    setIsEnabled(false);
-    await syncPrayerReminders();
-  }
-
-  const reminderOffset = getReminderOffset();
-
-  function setReminderOffset(minutes: number) {
-    storeSetReminderOffset(minutes);
-    syncPrayerReminders();
-  }
-
-  const [reminderType, setReminderTypeState] = useState(getReminderType);
-
-  // Saves the type and re-syncs, which cancels the reminders of the other type.
-  function setReminderType(type: ReminderType) {
-    storeSetReminderType(type);
-    setReminderTypeState(type);
     syncPrayerReminders();
   }
 
@@ -96,15 +50,11 @@ function usePrayerReminders() {
   }
 
   return {
-    isEnabled,
-    enable,
-    disable,
-    reminderOffset,
-    setReminderOffset,
-    reminderType,
-    setReminderType,
+    paused,
+    setPaused,
+    resetPreferences,
     previewReminder,
-    // False on iOS/web and builds without the alarm module: hide the Reminder type row.
+    // False on iOS/web and builds without the alarm module: hide Preview alarm.
     canUseAlarms: alarmsAvailable(),
   };
 }

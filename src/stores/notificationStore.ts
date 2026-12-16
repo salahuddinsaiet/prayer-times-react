@@ -1,36 +1,27 @@
 import getStorage from '@/utils/localStore';
 
-// --- Reminders enabled ---
+// --- Pause all reminders ---
 
-export function isRemindersEnabled(): boolean {
-  return getStorage().getBoolean('remindersEnabled') ?? false;
+let pausedListeners: (() => void)[] = [];
+
+export function subscribeRemindersPaused(listener: () => void) {
+  pausedListeners = [...pausedListeners, listener];
+  return () => {
+    pausedListeners = pausedListeners.filter((l) => l !== listener);
+  };
 }
 
-export function setRemindersEnabled(enabled: boolean): void {
-  getStorage().set('remindersEnabled', enabled);
+/** Whether Pause all reminders is on: no prayer gets a reminder, settings are kept. */
+export function isRemindersPaused(): boolean {
+  return getStorage().getBoolean('remindersPaused') ?? false;
 }
 
-// --- Reminder offset ---
-
-export function getReminderOffset(): number {
-  return getStorage().getNumber('prayerReminderPref') ?? 5;
-}
-
-export function setReminderOffset(minutes: number): void {
-  getStorage().set('prayerReminderPref', minutes);
-}
-
-// --- Reminder type ---
-
-/** How prayer reminders are delivered: a notification, or an alarm that rings (Android only). */
-export type ReminderType = 'notification' | 'alarm';
-
-export function getReminderType(): ReminderType {
-  return getStorage().getString('reminderType') === 'alarm' ? 'alarm' : 'notification';
-}
-
-export function setReminderType(type: ReminderType): void {
-  getStorage().set('reminderType', type);
+/** Turns Pause all reminders on or off. Callers re-sync reminders afterwards. */
+export function setRemindersPaused(paused: boolean): void {
+  getStorage().set('remindersPaused', paused);
+  for (const listener of pausedListeners) {
+    listener();
+  }
 }
 
 // --- Reminder prompt (one-time "Get prayer reminders?" popup on Home) ---

@@ -8,8 +8,10 @@ type SettingsMenuRowProps = {
   iconName: string;
   /** Called when the row is pressed. */
   onPress: () => void;
-  /** Feather icon name shown on the right. Defaults to a chevron. */
-  trailingIconName?: string;
+  /** Feather icon name shown on the right. Defaults to a chevron; `null` shows none. */
+  trailingIconName?: string | null;
+  /** Fades the row and ignores presses. */
+  disabled?: boolean;
 };
 
 export default function SettingsMenuRow({
@@ -17,14 +19,22 @@ export default function SettingsMenuRow({
   iconName,
   onPress,
   trailingIconName = 'chevron-right',
+  disabled,
 }: SettingsMenuRowProps) {
   const { theme } = useTheme();
 
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.6}>
+    <TouchableOpacity
+      style={[styles.row, disabled && styles.disabled]}
+      onPress={onPress}
+      activeOpacity={0.6}
+      disabled={disabled}
+    >
       <Icon name={iconName} type="feather" size={20} color={theme.colors.text} />
       <Text style={styles.label}>{label}</Text>
-      <Icon name={trailingIconName} type="feather" size={22} color={theme.colors.text} />
+      {trailingIconName && (
+        <Icon name={trailingIconName} type="feather" size={22} color={theme.colors.text} />
+      )}
     </TouchableOpacity>
   );
 }
@@ -35,6 +45,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     paddingVertical: 4,
+  },
+  disabled: {
+    opacity: 0.4,
   },
   label: {
     flex: 1,

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** 15 October 2026
+**Effective date:** 6 December 2026
 
 This policy explains what information the Reminder app ("the app") uses, what leaves your device, and why. Reminder is developed by Salahuddin Saiet.
 
@@ -23,7 +23,7 @@ The following is saved only on your phone and is removed when you uninstall the 
 
 ## Location
 
-When you open the Qibla screen, the app asks for permission to use your approximate location. It is used on your device to calculate the direction to the Kaaba and is not stored, logged or sent to any server. You can decline this permission; the rest of the app still works.
+When you open the Qibla screen, the app asks for permission to use your location (precise or approximate, as you allow). It is used on your device to calculate the direction to the Kaaba and is not stored, logged or sent to any server. You can decline this permission; the rest of the app still works.
 
 ## Information sent from your device
 
@@ -37,7 +37,7 @@ Release versions of the app send diagnostic logs to the same backend to help fin
 
 - A random device ID created by the app. It is not linked to your name, phone number, advertising ID or any hardware identifier.
 - Your device's operating system and OS version
-- The app version
+- The app version and build type (internal testing or public release)
 - Your selected area and the month being loaded
 - Reminder scheduling details, such as how many reminders were set and which prayers you hid
 - Error messages
@@ -50,7 +50,7 @@ The app checks for updates through [Expo](https://expo.dev/privacy) (EAS Update)
 
 ## Notifications
 
-If you turn on prayer reminders, notifications are scheduled locally on your device. No push notification token is sent to any server.
+If you turn on prayer reminders, they are scheduled locally on your device, as notifications or as alarms depending on the reminder type you pick. No push notification token is sent to any server.
 
 ## Third-party services
 

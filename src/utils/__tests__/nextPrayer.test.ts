@@ -1,3 +1,4 @@
+import { applyFixedTimes } from '../fixedTimes';
 import { getNextPrayer } from '../nextPrayer';
 
 const today = {
@@ -55,5 +56,36 @@ describe('getNextPrayer', () => {
 
   it("returns null after Isha when tomorrow's times are unknown", () => {
     expect(getNextPrayer(today, null, [], at(14, 22, 0))).toBeNull();
+  });
+
+  describe('with a fixed time crossing a neighbour', () => {
+    // Maghrib fixed at 17:30, before Asr(H) at 18:00.
+    const published = {
+      Fajr: '05:10',
+      'Asr(S)': '15:50',
+      'Asr(H)': '18:00',
+      Maghrib: '18:20',
+      Isha: '19:40',
+    };
+    const effective = applyFixedTimes(published, { Maghrib: '17:30' });
+
+    it('keeps the Fajr → Isha key order', () => {
+      expect(Object.keys(effective)).toEqual(Object.keys(published));
+    });
+
+    it('highlights the fixed Maghrib before Asr(H)', () => {
+      expect(getNextPrayer(effective, tomorrow, [], at(14, 16, 0))).toEqual({
+        name: 'Maghrib',
+        date: at(14, 17, 30),
+      });
+    });
+
+    it('moves to Asr(H) once the fixed Maghrib has passed', () => {
+      expect(getNextPrayer(effective, tomorrow, [], at(14, 17, 31))?.name).toBe('Asr(H)');
+    });
+
+    it('then moves to Isha, skipping the published Maghrib time', () => {
+      expect(getNextPrayer(effective, tomorrow, [], at(14, 18, 10))?.name).toBe('Isha');
+    });
   });
 });
