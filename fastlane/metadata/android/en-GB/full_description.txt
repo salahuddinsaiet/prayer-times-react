@@ -6,7 +6,8 @@ PRAYER TIMES
 • Step between days or jump to any date with the calendar
 
 REMINDERS
-• Get notified a set number of minutes before each prayer
+• Get reminded a set number of minutes before each prayer
+• Choose a notification or a full-screen alarm with snooze
 • Hide the prayers you don't need
 • Reminders refresh daily in the background, so they stay accurate
 
@@ -19,6 +20,7 @@ ISLAMIC DAYS
 • Learn about significant days as they come up, such as the White Days, Day of Arafah, Ashura and Laylatul Qadr
 
 MAKE IT YOURS
-• Three themes with matching wallpapers: Light Mosque, Dark Mosque and Serene Night
+• Four themes with matching wallpapers: Misty Valley, Sunset Medina, Crescent Lagoon and Twilight Terrace
+• Turn the wallpaper off for a plain background
 
 Times are saved on your device, so days you've already viewed work offline. Your area and settings stay on your phone, and your location is only used to work out the Qibla direction.
