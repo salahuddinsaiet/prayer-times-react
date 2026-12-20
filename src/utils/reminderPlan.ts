@@ -1,12 +1,21 @@
-import type { ReminderType } from '@/stores';
 import { addDays } from './date';
+import { applyFixedTimes } from './fixedTimes';
 import { dayKey, getTimesForDay, type MonthTimes } from './monthTimes';
+import {
+  fixedTimesOf,
+  settingsFor,
+  type PrayerSettingsMap,
+  type ReminderType,
+} from './prayerSettings';
 
 /** Days covered by each scheduling run: today plus the next 6. */
 export const REMINDER_DAYS = 7;
 
 /** `data.type` of every prayer reminder notification. */
 export const REMINDER_TYPE = 'prayer_reminder';
+
+/** How a prayer's reminder is actually delivered on this device, or `off` for none. */
+export type ReminderChoice = ReminderType | 'off';
 
 /** A prayer reminder that should be scheduled. */
 export type Reminder = {
@@ -15,11 +24,13 @@ export type Reminder = {
    * replaces it. Both types use the same id; they live in separate schedulers.
    */
   id: string;
+  /** Scheduler the reminder goes to. */
+  kind: ReminderType;
   /** Prayer display name. */
   prayer: string;
-  /** Prayer time text, e.g. "05:12"; shown by the alarm. */
+  /** Effective prayer time text (fixed or published), e.g. "05:12"; shown by the alarm. */
   prayerTime: string;
-  /** When the reminder fires: the prayer time minus the reminder offset. */
+  /** When the reminder fires: the prayer time minus the prayer's offset. */
   fireAt: Date;
   /** Notification title. */
   title: string;
@@ -43,17 +54,25 @@ export type ReminderPlan = {
   reminders: Reminder[];
   /** `YYYY-MM-DD` days in the window whose month couldn't be loaded. */
   missingDays: string[];
+  /**
+   * Each prayer's current choice. On missing days a scheduled reminder is kept only in its
+   * prayer's current scheduler; a prayer missing here counts as `off`.
+   */
+  choices: Record<string, ReminderChoice>;
 };
+
+/** A plan that cancels every scheduled reminder. */
+export const EMPTY_PLAN: ReminderPlan = { reminders: [], missingDays: [], choices: {} };
 
 /** Local `YYYY-MM-DD` for a date. */
 function isoDay(date: Date): string {
   return `${date.getFullYear()}-${dayKey(date)}`;
 }
 
-/** The `YYYY-MM-DD` day in a reminder id, or undefined for ids not made by `reminderId`. */
-function reminderDay(id: string): string | undefined {
-  const [type, day] = id.split(':');
-  return type === REMINDER_TYPE ? day : undefined;
+/** The day and prayer in a reminder id, or undefined for ids not made by `reminderId`. */
+function parseReminderId(id: string): { day: string; prayer: string } | undefined {
+  const [type, day, prayer] = id.split(':');
+  return type === REMINDER_TYPE && day && prayer ? { day, prayer } : undefined;
 }
 
 function reminderId(day: Date, prayer: string): string {
@@ -66,45 +85,80 @@ export function upcomingDays(now: Date): Date[] {
   return Array.from({ length: REMINDER_DAYS }, (_, i) => addDays(today, i));
 }
 
+type ReminderChoicesOptions = {
+  /** Saved per-prayer settings. */
+  settings: PrayerSettingsMap;
+  /** Display names of prayers the user hid; they get no reminder. */
+  hidden: string[];
+  /** Every prayer's display name. */
+  labels: readonly string[];
+  /** Whether this build has the alarm module; a saved Alarm counts as Notification without it. */
+  canUseAlarms: boolean;
+};
+
+/** Each prayer's effective reminder choice. */
+export function reminderChoices({
+  settings,
+  hidden,
+  labels,
+  canUseAlarms,
+}: ReminderChoicesOptions): Record<string, ReminderChoice> {
+  const result: Record<string, ReminderChoice> = {};
+  for (const label of labels) {
+    const { type } = settingsFor(settings, label);
+    if (hidden.includes(label) || type === 'off') result[label] = 'off';
+    else result[label] = type === 'alarm' && canUseAlarms ? 'alarm' : 'notification';
+  }
+  return result;
+}
+
+/** Whether any prayer wants a reminder. */
+export function anyReminderWanted(choices: Record<string, ReminderChoice>): boolean {
+  return Object.values(choices).some((choice) => choice !== 'off');
+}
+
 type BuildRemindersOptions = {
   /** Current time; reminders at or before it are left out. */
   now: Date;
   /** Loaded months, keyed by 0-based month. Days in a missing month are skipped. */
   months: Map<number, MonthTimes>;
-  /** Minutes before the prayer time that the reminder fires. */
-  minutesBefore: number;
-  /** Display names of prayers the user hid. */
-  hidden: string[];
+  /** Saved per-prayer settings: offsets and fixed times. */
+  settings: PrayerSettingsMap;
+  /** Each prayer's effective choice, from `reminderChoices`. */
+  choices: Record<string, ReminderChoice>;
 };
 
 /** Reminders for the upcoming days, soonest first. */
 export function buildReminders({
   now,
   months,
-  minutesBefore,
-  hidden,
+  settings,
+  choices,
 }: BuildRemindersOptions): ReminderPlan {
   const reminders: Reminder[] = [];
   const missingDays: string[] = [];
+  const fixedTimes = fixedTimesOf(settings);
 
   for (const day of upcomingDays(now)) {
     const month = months.get(day.getMonth());
-    const times = month && getTimesForDay(month, day);
-    if (!times) {
+    const published = month && getTimesForDay(month, day);
+    if (!published) {
       missingDays.push(isoDay(day));
       continue;
     }
 
-    for (const [prayer, time] of Object.entries(times)) {
-      if (!time || hidden.includes(prayer)) continue;
+    for (const [prayer, time] of Object.entries(applyFixedTimes(published, fixedTimes))) {
+      const kind = choices[prayer] ?? 'off';
+      if (!time || kind === 'off') continue;
 
       const [hours, minutes] = time.split(':').map(Number);
       const fireAt = new Date(day);
-      fireAt.setHours(hours, minutes - minutesBefore, 0, 0);
+      fireAt.setHours(hours, minutes - settingsFor(settings, prayer).offset, 0, 0);
       if (fireAt <= now) continue;
 
       reminders.push({
         id: reminderId(day, prayer),
+        kind,
         prayer,
         prayerTime: time,
         fireAt,
@@ -115,10 +169,10 @@ export function buildReminders({
   }
 
   reminders.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
-  return { reminders, missingDays };
+  return { reminders, missingDays, choices };
 }
 
-/** What a run has to change to get from the scheduled reminders to the planned ones. */
+/** What a run has to change in one scheduler. */
 export type ReminderDiff = {
   /** Reminders that are missing or differ from what's scheduled, soonest first. */
   toSchedule: Reminder[];
@@ -127,15 +181,21 @@ export type ReminderDiff = {
 };
 
 /**
- * Compares planned reminders with scheduled ones. Unchanged reminders are left alone, and
- * scheduled reminders on a day the plan had no times for are kept rather than cancelled.
+ * Compares the plan's reminders of one kind with that scheduler's reminders. Unchanged
+ * reminders are left alone. On a day the plan had no times for, a scheduled reminder is kept
+ * while its prayer still uses this scheduler, and cancelled otherwise.
  */
-export function diffReminders(plan: ReminderPlan, scheduled: ScheduledReminder[]): ReminderDiff {
+export function diffReminders(
+  plan: ReminderPlan,
+  kind: ReminderType,
+  scheduled: ScheduledReminder[]
+): ReminderDiff {
+  const wanted = plan.reminders.filter((r) => r.kind === kind);
   const scheduledById = new Map(scheduled.map((s) => [s.id, s]));
-  const wantedIds = new Set(plan.reminders.map((r) => r.id));
+  const wantedIds = new Set(wanted.map((r) => r.id));
   const missingDays = new Set(plan.missingDays);
 
-  const toSchedule = plan.reminders.filter((r) => {
+  const toSchedule = wanted.filter((r) => {
     const existing = scheduledById.get(r.id);
     return !existing || existing.fireAt !== r.fireAt.getTime() || existing.body !== r.body;
   });
@@ -143,8 +203,8 @@ export function diffReminders(plan: ReminderPlan, scheduled: ScheduledReminder[]
   const toCancel = scheduled
     .filter((s) => {
       if (wantedIds.has(s.id)) return false;
-      const day = reminderDay(s.id);
-      return !(day && missingDays.has(day));
+      const parsed = parseReminderId(s.id);
+      return !(parsed && missingDays.has(parsed.day) && plan.choices[parsed.prayer] === kind);
     })
     .map((s) => s.id);
 
@@ -154,8 +214,6 @@ export function diffReminders(plan: ReminderPlan, scheduled: ScheduledReminder[]
 type PlanSyncOptions = {
   /** The reminders a run wants. */
   plan: ReminderPlan;
-  /** The type to deliver them as; everything of the other type is cancelled. */
-  type: ReminderType;
   /** Prayer reminder notifications scheduled now. */
   notifications: ScheduledReminder[];
   /** Prayer alarms scheduled now. */
@@ -164,8 +222,10 @@ type PlanSyncOptions = {
 
 /** What a run has to change in both schedulers. */
 export type SyncChanges = {
-  /** Reminders to schedule as the chosen type, soonest first. */
-  toSchedule: Reminder[];
+  /** Reminders to schedule as notifications, soonest first. */
+  scheduleNotifications: Reminder[];
+  /** Reminders to schedule as alarms, soonest first. */
+  scheduleAlarms: Reminder[];
   /** Ids of notifications to cancel. */
   cancelNotifications: string[];
   /** Ids of alarms to cancel. */
@@ -173,18 +233,16 @@ export type SyncChanges = {
 };
 
 /**
- * Diffs the plan against the chosen type's scheduler and cancels every reminder of the other
- * type (also on days the plan had no times for), so only one type is ever scheduled.
+ * Diffs the plan against both schedulers. Each reminder lives in exactly one: its copy in the
+ * other scheduler is cancelled, as is anything no longer wanted.
  */
-export function planSync({ plan, type, notifications, alarms }: PlanSyncOptions): SyncChanges {
-  const chosen = type === 'alarm' ? alarms : notifications;
-  const other = type === 'alarm' ? notifications : alarms;
-  const { toSchedule, toCancel } = diffReminders(plan, chosen);
-  const otherIds = other.map((s) => s.id);
-
+export function planSync({ plan, notifications, alarms }: PlanSyncOptions): SyncChanges {
+  const n = diffReminders(plan, 'notification', notifications);
+  const a = diffReminders(plan, 'alarm', alarms);
   return {
-    toSchedule,
-    cancelNotifications: type === 'alarm' ? otherIds : toCancel,
-    cancelAlarms: type === 'alarm' ? toCancel : otherIds,
+    scheduleNotifications: n.toSchedule,
+    scheduleAlarms: a.toSchedule,
+    cancelNotifications: n.toCancel,
+    cancelAlarms: a.toCancel,
   };
 }
