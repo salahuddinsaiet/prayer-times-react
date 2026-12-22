@@ -1,5 +1,11 @@
 # reminder
 
+## 1.4.0
+
+### Minor Changes
+
+- [#58](https://github.com/salahuddinsaiet/prayer-times-react/pull/58) [`9d358a3`](https://github.com/salahuddinsaiet/prayer-times-react/commit/9d358a33d5f04b31d751336aeba646a0806bd51b) Thanks [@salahuddinsaiet](https://github.com/salahuddinsaiet)! - New gold arch emblem for the app icon and splash screen, with notifications tinted gold to match.
+
 ## 1.3.0
 
 ### Minor Changes
